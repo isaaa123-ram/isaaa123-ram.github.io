@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buscaminas 20x20 🤎</title>
+<style>
+:root {
+    --bg-pastel: #ffd6e7;
+    --bg-pastel-2: #ffeaf2;
+    --card: #ffffff;
+    --cell: #f8c8dc;
+    --cell-border: #d4a5b9;
+    --revealed: #fff5f9;
+    --text: #5c3d2e;
+    --bomb: #8b4513;
+    --brown-heart: #8b4513;
+}
+
+* { box-sizing: border-box; }
+
+body{
+    font-family: Arial, sans-serif;
+    text-align:center;
+    background: linear-gradient(to bottom, var(--bg-pastel), var(--bg-pastel-2));
+    color: var(--text);
+    margin: 0;
+    padding: 15px;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: auto;
+}
+
+h1{
+    color: var(--brown-heart);
+    margin: 10px 0;
+    text-shadow: 0 0 8px rgba(139, 69, 19, 0.3);
+    position: relative;
+    z-index: 1;
+}
+
+#info{
+    margin: 15px;
+    font-size: 18px;
+    font-weight: bold;
+    position: relative;
+    z-index: 1;
+}
+
+#board{
+    display: grid;
+    grid-template-columns: repeat(20, 26px);
+    gap: 2px;
+    justify-content: center;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(139, 69, 19, 0.2);
+    backdrop-filter: blur(5px);
+}
+
+.cell{
+    width: 26px;
+    height: 26px;
+    background: var(--cell);
+    border: 1px solid var(--cell-border);
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 4px;
+    transition: all 0.1s;
+}
+
+.cell:hover:not(.revealed) {
+    background: #f2b5d4;
+    transform: scale(1.05);
+}
+
+.revealed{
+    background: var(--revealed);
+}
+
+.bomb{
+    background: #d2a679!important;
+}
+
+#message{
+    margin-top: 20px;
+    font-size: 20px;
+    color: var(--brown-heart);
+    font-weight: bold;
+    min-height: 30px;
+    position: relative;
+    z-index: 1;
+}
+
+button{
+    margin-top: 15px;
+    padding: 12px 25px;
+    font-size: 16px;
+    border: 2px solid var(--brown-heart);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--brown-heart);
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s;
+    position: relative;
+    z-index: 1;
+}
+
+button:hover {
+    background: var(--brown-heart);
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(139, 69, 19, 0.3);
+}
+
+/* Colores de números */
+.c1 { color: #1e90ff; }
+.c2 { color: #32cd32; }
+.c3 { color: #ff4500; }
+.c4 { color: #8b008b; }
+.c5 { color: #8b4513; }
+.c6 { color: #20b2aa; }
+.c7 { color: #000; }
+.c8 { color: #696969; }
+
+@media (max-width: 600px) {
+    #board { 
+        grid-template-columns: repeat(20, 22px);
+        gap: 1px;
+    }
+   .cell { 
+        width: 22px; 
+        height: 22px; 
+        font-size: 11px;
+    }
+}
+</style>
+</head>
+<body>
+
+<h1>💣 Buscaminas 20x20 🤎</h1>
+
+<div id="info">
+⏱️ Tiempo: <span id="timer">0</span>s | 💣 Minas: <span id="minasRestantes">60</span>
+</div>
+
+<div id="board"></div>
+
+<div id="message"></div>
+
+<button onclick="startGame()">Reiniciar 🤎</button>
+
+<script>
+const size = 20;
+const bombsCount = 60;
+let board = [];
+let timer = 0;
+let timerInterval;
+let gameOver = false;
+let flagsCount = 0;
+
+function startGame(){
+    clearInterval(timerInterval);
+    timer = 0;
+    flagsCount = 0;
+    document.getElementById("timer").textContent = timer;
+    document.getElementById("minasRestantes").textContent = bombsCount;
+    document.getElementById("message").textContent = "";
+    gameOver = false;
+
+    timerInterval = setInterval(()=>{
+        timer++;
+        document.getElementById("timer").textContent = timer;
+    },1000);
+
+    board = [];
+    const boardDiv = document.getElementById("board");
+    boardDiv.innerHTML = "";
+
+    for(let i=0;i<size;i++){
+        board[i]=[];
+        for(let j=0;j<size;j++){
+            board[i][j]={
+                bomb:false,
+                revealed:false,
+                flagged:false,
+                count:0
+            };
+        }
+    }
+
+    let placed=0;
+    while(placed < bombsCount){
+        let x=Math.floor(Math.random()*size);
+        let y=Math.floor(Math.random()*size);
+        if(!board[x][y].bomb){
+            board[x][y].bomb=true;
+            placed++;
+        }
+    }
+
+    for(let i=0;i<size;i++){
+        for(let j=0;j<size;j++){
+            if(!board[i][j].bomb){
+                board[i][j].count = countBombs(i,j);
+            }
+
+            const cell=document.createElement("div");
+            cell.className="cell";
+            cell.dataset.x=i;
+            cell.dataset.y=j;
+
+            cell.addEventListener("click", ()=>{
+                revealCell(i,j);
+            });
+
+            cell.addEventListener("contextmenu",(e)=>{
+                e.preventDefault();
+                toggleFlag(i,j);
+            });
+
+            boardDiv.appendChild(cell);
+        }
+    }
+}
+
+function countBombs(x,y){
+    let count=0;
+    for(let i=-1;i<=1;i++){
+        for(let j=-1;j<=1;j++){
+            let nx=x+i;
+            let ny=y+j;
+            if(nx>=0 && ny>=0 && nx<size && ny<size){
+                if(board[nx][ny].bomb) count++;
+            }
+        }
+    }
+    return count;
+}
+
+function revealCell(x,y){
+    if(gameOver) return;
+
+    let cell=board[x][y];
+    if(cell.revealed || cell.flagged) return;
+
+    const div=getCellDiv(x,y);
+
+    cell.revealed=true;
+    div.classList.add("revealed");
+
+    if(cell.bomb){
+        div.textContent="💣";
+        div.classList.add("bomb");
+        loseGame();
+        return;
+    }
+
+    if(cell.count>0){
+        div.textContent=cell.count;
+        div.classList.add(`c${cell.count}`);
+    }else{
+        for(let i=-1;i<=1;i++){
+            for(let j=-1;j<=1;j++){
+                let nx=x+i;
+                let ny=y+j;
+                if(nx>=0 && ny>=0 && nx<size && ny<size){
+                    revealCell(nx,ny);
+                }
+            }
+        }
+    }
+
+    checkWin();
+}
+
+function toggleFlag(x,y){
+    if(gameOver) return;
+
+    let cell=board[x][y];
+    if(cell.revealed) return;
+
+    const div=getCellDiv(x,y);
+
+    cell.flagged=!cell.flagged;
+    div.textContent=cell.flagged? "🚩" : "";
+    
+    flagsCount += cell.flagged? 1 : -1;
+    document.getElementById("minasRestantes").textContent = bombsCount - flagsCount;
+}
+
+function getCellDiv(x,y){
+    return document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+}
+
+function loseGame(){
+    gameOver=true;
+    clearInterval(timerInterval);
+
+    document.getElementById("message").textContent =
+    "💥 ¡Perdiste! Inténtalo otra vez 🤎";
+
+    for(let i=0;i<size;i++){
+        for(let j=0;j<size;j++){
+            if(board[i][j].bomb){
+                const div=getCellDiv(i,j);
+                div.textContent="💣";
+                div.classList.add("bomb");
+            }
+        }
+    }
+}
+
+function checkWin(){
+    let revealedCount=0;
+
+    for(let i=0;i<size;i++){
+        for(let j=0;j<size;j++){
+            if(board[i][j].revealed) revealedCount++;
+        }
+    }
+
+    if(revealedCount === size*size - bombsCount){
+        gameOver=true;
+        clearInterval(timerInterval);
+
+        document.getElementById("message").textContent =
+        "🎉 ¡Ganaste! Excelente trabajo 🤎✨";
+    }
+}
+
+startGame();
+</script>
+
+<!-- LLUVIA DE CORAZONES CAFÉS -->
+<div id="lluvia-corazones"></div>
+
+<style>
+#lluvia-corazones{
+    position: fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    overflow:hidden;
+    z-index:0;
+}
+
+.corazon{
+    position:absolute;
+    top:-50px;
+    color: #8b4513;
+    font-size:25px;
+    animation: caer linear infinite;
+    opacity:0.7;
+    text-shadow: 0 0 5px rgba(139, 69, 19, 0.5);
+}
+
+@keyframes caer{
+    0%{
+        transform: translateY(-10vh) rotate(0deg);
+        opacity:0;
+    }
+    10%{
+        opacity:0.7;
+    }
+    100%{
+        transform: translateY(110vh) rotate(360deg);
+        opacity:0;
+    }
+}
+</style>
+
+<script>
+const contenedor = document.getElementById("lluvia-corazones");
+
+function crearCorazon(){
+    const corazon = document.createElement("div");
+    corazon.classList.add("corazon");
+    corazon.innerHTML = "🤎";
+    corazon.style.left = Math.random() * 100 + "vw";
+    corazon.style.fontSize = (18 + Math.random() * 25) + "px";
+    corazon.style.animationDuration = (5 + Math.random() * 7) + "s";
+    contenedor.appendChild(corazon);
+
+    setTimeout(()=>{
+        corazon.remove();
+    },12000);
+}
+
+setInterval(crearCorazon, 400);
+</script>
+
+</body>
+</html>
